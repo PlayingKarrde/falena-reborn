@@ -224,7 +224,7 @@ section stays open for items 5 and 9.
 | 6 | Crash dumps | Windows minidump on crash, included by "Report a problem" (was the open part of "Diagnostics", section 4) | done (DEVLOG "Crash dumps") |
 | 7 | Architecture overview | `docs/ARCHITECTURE.md`: recompiled code, EE/IOP emulation, GS/paraLLEl-GS, sound, overrides, setup, with DEVLOG links; CLAUDE.md shrinks to rules and pointers | done (`docs/ARCHITECTURE.md`; CLAUDE.md 431 -> 182 lines, DEVLOG "Architecture overview") |
 | 8 | Pinned tools | Pin winget packages and the MSVC toolset the setup installs; Dependabot for GitHub Actions | done: Dependabot; MSVC 14.51 + Build Tools 2026 + Python 3.12.10 in `tools/toolchain.ps1`, clean-PC sandbox build used them (DEVLOG "Pinned toolchain"); the patch level still follows Visual Studio updates |
-| 9 | Linux / Steam Deck | Native Linux build: `setup.sh`, `play.sh`, `tools/build-linux.sh` (GCC/Clang), data folder in `$XDG_DATA_HOME` | native build done on Fedora (DEVLOG "Native Linux build"); open: Steam Deck test, controller check, Linux in the setup window or RecompLauncher, Proton check of the Windows build |
+| 9 | Linux / Steam Deck | Native Linux build: `setup.sh`, `play.sh`, `tools/build-linux.sh` (GCC/Clang), data folder in `$XDG_DATA_HOME` | native build done on Fedora (DEVLOG "Native Linux build"); RecompLauncher on Linux: `FalenaReborn.sh` (`tools/recomplauncher-linux.sh`) in `FalenaReborn-<tag>-Linux-x64.tar.gz`, not with the launcher's Flatpak (DEVLOG "RecompLauncher on Linux"; not yet tried in the launcher itself); open: Steam Deck test, controller check, Linux in the setup window, Proton check of the Windows build |
 
 ### PS2Recomp upstream move (done 2026-12-01; plan, user decision 2026-11-29: stay pinned until it was done)
 

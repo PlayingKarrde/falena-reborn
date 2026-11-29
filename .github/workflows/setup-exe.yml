@@ -1,23 +1,59 @@
 # Builds the setup window (launcher/FalenaSetup, FalenaRebornSetup.exe) on GitHub's Windows
 # machines: on every change to it on main (artifact), and as a release asset when a v* tag is pushed.
 # The exe holds no game code or data: on the player's PC it runs setup.ps1, which builds the game
-# from their own disc (DEVLOG "Setup window", "GitHub Actions").
+# from their own disc (DEVLOG "Setup window", "GitHub Actions"). The linux job packs RecompLauncher's
+# Linux archive: tools/recomplauncher-linux.sh as FalenaReborn.sh, which runs setup.sh on the
+# player's PC (DEVLOG "RecompLauncher on Linux"); it holds no compiled game either.
 name: Setup program
 
 on:
   push:
     branches: [main]
-    paths: ["launcher/**", "recomplauncher.json", ".github/workflows/setup-exe.yml"]
+    paths: ["launcher/**", "recomplauncher.json", "tools/recomplauncher-linux.sh", ".github/workflows/setup-exe.yml"]
     tags: ["v*"]
   pull_request:
-    paths: ["launcher/**", "recomplauncher.json", ".github/workflows/setup-exe.yml"]
+    paths: ["launcher/**", "recomplauncher.json", "tools/recomplauncher-linux.sh", ".github/workflows/setup-exe.yml"]
   workflow_dispatch:
 
 permissions:
   contents: write   # (the release on a tag)
 
 jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: "RecompLauncher Linux archive (FalenaReborn.sh with recomplauncher.json beside it)"
+        run: |
+          set -euo pipefail
+          # The script downloads the project's files from the same tag (releases) or commit.
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then ref="$GITHUB_REF_NAME" version="$GITHUB_REF_NAME"
+          else ref="$GITHUB_SHA" version=dev; fi
+          mkdir -p out/linux
+          sed "s|^source_ref=\"main\"\$|source_ref=\"$ref\"|" tools/recomplauncher-linux.sh > out/linux/FalenaReborn.sh
+          grep -q "^source_ref=\"$ref\"\$" out/linux/FalenaReborn.sh
+          chmod 755 out/linux/FalenaReborn.sh
+          cp recomplauncher.json out/linux/
+          bash -n out/linux/FalenaReborn.sh
+          tar -czf "out/FalenaReborn-$version-Linux-x64.tar.gz" -C out/linux --owner=0 --group=0 FalenaReborn.sh recomplauncher.json
+          tar -tvzf out/FalenaReborn-*-Linux-x64.tar.gz
+
+      - name: Check its error paths (no build here)
+        run: |
+          d="$RUNNER_TEMP/rl"; s=out/linux/FalenaReborn.sh
+          code() { "$@" >/dev/null 2>&1; echo $?; }
+          test "$(RECOMPLAUNCHER_DATA=$d code $s --play --iso=/nope.iso)" = 2
+          test "$(RECOMPLAUNCHER_DATA=$d code $s --prepare --iso=/nope.iso --build-tools)" = 2
+          test "$(FLATPAK_ID=com.recomplauncher.RecompLauncher RECOMPLAUNCHER_DATA=$d code $s --prepare --iso=$s)" = 5
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FalenaReborn-Linux
+          path: out/FalenaReborn-*-Linux-x64.tar.gz
+
   build:
+    needs: linux
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -66,6 +102,12 @@ jobs:
             out/FalenaRebornSetup.exe
             out/FalenaReborn-*-Windows-x64.zip
 
+      - uses: actions/download-artifact@v8
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: FalenaReborn-Linux
+          path: out
+
       - name: Draft release (v* tags; published by hand after a check)
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
@@ -74,4 +116,4 @@ jobs:
         run: |
           $notes = "docs/release-notes/${{ github.ref_name }}.md"
           if (Test-Path $notes) { $extra = @("--notes-file", $notes) } else { $extra = @("--generate-notes") }
-          gh release create "${{ github.ref_name }}" out/FalenaRebornSetup.exe "out/FalenaReborn-${{ github.ref_name }}-Windows-x64.zip" --draft --title "Falena Reborn ${{ github.ref_name }}" @extra
+          gh release create "${{ github.ref_name }}" out/FalenaRebornSetup.exe "out/FalenaReborn-${{ github.ref_name }}-Windows-x64.zip" "out/FalenaReborn-${{ github.ref_name }}-Linux-x64.tar.gz" --draft --title "Falena Reborn ${{ github.ref_name }}" @extra
