@@ -9374,3 +9374,74 @@ Checked: GLFW reports the pad as a gamepad with the line (probe: `gamepad-mappin
 played with the controller only (stick and d-pad walking, menu, shoulder buttons, R3 dialogue log);
 the log shows the quit dialog driven by D-pad, Circle and Cross. Not checked: other controllers, a
 `gamecontrollerdb.txt` file, Steam's variable.
+
+## RecompLauncher on Linux (2026-11-29, ROADMAP section 5 item 9)
+
+The native Linux build (previous section) can now be installed and built by RecompLauncher, as the
+Windows setup exe already can (DEVLOG "RecompLauncher"). The rules followed are RecompLauncher's
+`docs/DEVELOPERS.md` and `docs/FLATPAK.md` as on its `origin/main` (2026-11-28): the copy in a
+local checkout 392 commits behind it had no `system` or `{data}` yet, and its schema rejected the
+manifest the Windows release already ships.
+
+- **`tools/recomplauncher-linux.sh`**, released as `FalenaReborn.sh`: the counterpart of
+  `launcher/FalenaSetup/Cli.cs`, with the same arguments (the manifest's `prepare.args` and
+  `start.args` are shared by every system). `--prepare --iso=FILE [--jp-iso=FILE] [--hd-pack]`
+  downloads GitHub's source archive of the ref it was released with (`.tar.gz`; `.source-ref`
+  marks a downloaded copy, a project copy is never overwritten), runs `setup.sh --check-only`
+  first, then `setup.sh`, turning its step lines (`[mm:ss] text`, cyan) into `progress F text`
+  and ninja's `[n/total]` lines into progress inside the step (repeats dropped); `setup.sh`'s
+  `fail()` line (red) is printed last on failure. `.prepared` is written only after a finished
+  build and holds the ref, disc and options, so an unchanged run prints `progress 1 Already built`.
+  `--play --iso=FILE` starts the game as `play.sh` does, output in `logs/play-DATE.log` (10 kept),
+  through `exec` so the launcher sees the game's own exit code. `--build-tools` (Windows only) is
+  accepted and ignored; an empty `--jp-iso=` (the skipped optional disc) is ignored too.
+- **Folders:** with `RECOMPLAUNCHER_DATA` set the build goes into `{data}/game` and the player's
+  files into `{data}` (`FALENA_SETUP_DATA_DIR` for `setup.sh`, `SUIKODEN_DATA_DIR` for the game),
+  as on Windows. Without it: the project copy the script sits in, else
+  `~/.local/share/Falena-Reborn/game`.
+- **Exit codes:** 0 built or played; 1 the build failed (reason last); 2 no disc image
+  (`--prepare`) or not built (`--play`); 3 disc image not found (`--play`); 4 system packages
+  missing: they need sudo, which a launcher step can't ask for, so the step stops before anything
+  else with `setup.sh --check-only`'s list and the distribution's install command, the reason on the
+  last line; 5 the RecompLauncher Flatpak (`FLATPAK_ID` or `/.flatpak-info`). The launcher shows a
+  setup step's last 10 lines, so the package list fits.
+- **Flatpak:** its sandbox has no compiler, CMake or FFmpeg headers and can't start programs
+  installed on the PC (RecompLauncher's `docs/FLATPAK.md`), so the game can't be built there; a
+  game built outside would also run against the sandbox's GNOME runtime rather than the
+  libraries it was linked with. Both modes stop with exit 5 and point to the AppImage or .deb
+  launcher or `setup.sh` (README "On Linux"). `exit_codes` has the message for Play.
+- **Manifest:** `prepare.program` and `start.program` are `["FalenaRebornSetup.exe",
+  "FalenaReborn.sh"]`: "tried in order, the first one that exists runs", and each release archive
+  holds only its own system's program. (`start.linux` is only a launcher feature name for
+  `requires`, not a manifest key.) The HD pack tick shows on Linux too. `system.linux` gives
+  Vulkan 1.2 and no `glibc`: the game is compiled on the player's own PC, so there is no build
+  glibc to name. Exit code 5 added. Checked against `origin/main`'s schema: 0 errors.
+- **Release:** a `linux` job in `setup-exe.yml` (Ubuntu) stamps the tag (or commit) into the
+  script's `source_ref`, packs `FalenaReborn-<tag>-Linux-x64.tar.gz` with `FalenaReborn.sh` (mode
+  755) and `recomplauncher.json` at its top, checks the error paths and uploads it; the Windows job
+  waits for it and attaches both archives to the draft release. No game data and no compiled game.
+- `tests/test_switches.py`: `setup.sh`, `play.sh` and the new script are in the check that nothing
+  players run uses a debug switch.
+
+Checked on this PC (Fedora 45, 24 threads), not in RecompLauncher itself (no native launcher build
+here): `--prepare --iso=<US disc> --jp-iso= --build-tools` with `RECOMPLAUNCHER_DATA` in a scratch
+folder and `FALENA_SETUP_SOURCE_URL` at a `git archive` of this branch (main has no `setup.sh`
+yet) unpacked the source into `{data}/game`, then printed the steps in order (0.00 tools, 0.01
+Python, 0.02 fetch, 0.06 recompiler, 0.20 disc, 0.24 and 0.28 recompile, 0.42 game compile with
+`[n/total]` up to 0.99, `progress 1 Built`) and wrote `.prepared`, about 11 minutes in all; a second
+run printed `progress 1 Already built` at once. `--play` started the game (Vulkan on the RTX 4090,
+SPU2 audio at 48 kHz, intro movie; the only warning is the known `modload:22`), its log the same as
+`play.sh`'s `.out` and `.err` together. Error paths: no mode 1, no disc image 2, not built 2, disc
+not found 3, `cmake` hidden from `PATH` 4 (with the Fedora command), `FLATPAK_ID` set 5; a
+stand-in `setup.sh` checked the failure line (reworded to "press Set Up Again") and `--hd-pack`
+becoming `--hd-pack default`. The release job's packing and checks ran locally with a `v0.2.0` tag
+(`FalenaReborn.sh` 755, `source_ref="v0.2.0"`). Python tests: 55 passed, 1 skipped (py7zr).
+Not checked: the HD pack and Japanese voices through the script (same `setup.sh` options as by
+hand), a real download from GitHub (main has no Linux files yet), the launcher itself.
+
+Again on 2026-12-01 after `linux-build` moved onto upstream `14920a2` (PS2Recomp `ccc1655`): a full
+`--prepare` (about 17 minutes), `--play` and the error codes as above. A changed source ref
+(`.source-ref`) downloads the project's files again and rebuilds only what changed, then
+`Already built`. The setup-exe job's Action versions (checkout v7, upload-artifact v7,
+download-artifact v8) follow the Dependabot bumps. "Read dialogue aloud" (Windows speech only)
+shows on Linux too: launcher settings have no per-system filter.

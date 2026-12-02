@@ -123,7 +123,8 @@ class SwitchRegistryTest(unittest.TestCase):
         # Player builds read debug switches as unset (FALENA_DEV), so nothing players run may rely on one.
         tiers = {e["name"]: e["tier"] for e in registry()}
         files = list((ROOT / "launcher" / "FalenaSetup").glob("*.cs")) + [ROOT / "tools" / "play.ps1", ROOT / "setup.ps1",
-                                                                         ROOT / "recomplauncher.json"]
+                                                                         ROOT / "recomplauncher.json", ROOT / "setup.sh",
+                                                                         ROOT / "play.sh", ROOT / "tools" / "recomplauncher-linux.sh"]
         debug = {(p.name, n) for p in files for n in re.findall(r"SUIKODEN_[A-Z0-9_]+", p.read_text(encoding="utf-8"))
                  if tiers.get(n) == "debug"}
         self.assertEqual(debug, set())

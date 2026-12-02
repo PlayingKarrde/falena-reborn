@@ -133,6 +133,11 @@ that does nothing on Linux has no gamepad mapping: put its line from
 reach the game. The Linux
 build is newer and less tested than the Windows one: please report what you find.
 
+**With [RecompLauncher](https://github.com/elripalda/RecompLauncher):** its AppImage or .deb version
+installs the `Linux-x64.tar.gz` release and builds the game with `setup.sh` in the launcher's own
+folder; install the build tools above first (it can't, as that needs your password). Its Flatpak
+version can't build the game (no compiler in its sandbox): use `setup.sh` there.
+
 ## Playing
 
 | Keyboard | PS2 button |
